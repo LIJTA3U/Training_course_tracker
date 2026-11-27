@@ -3,42 +3,85 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Course Tracker</title>
+  <title>Course Tracker — прогресс обучения</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>Course Tracker</h1>
-      <p class="subtitle">Отслеживание прогресса обучения</p>
-    </header>
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="hero-icon">📚</div>
+      <div>
+        <h1>Course Tracker</h1>
+        <p class="subtitle">Планируйте обучение и следите за своим прогрессом</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Авторизация -->
     <section id="auth" class="card">
-      <h2>Вход / Регистрация</h2>
-      <div class="form-row">
-        <input type="text" id="regUsername" placeholder="Имя пользователя" />
-        <input type="password" id="regPassword" placeholder="Пароль" />
-        <button id="btnRegister">Регистрация</button>
+      <div class="card-title">
+        <div class="card-icon">🔐</div>
+        <div>
+          <h2>Вход / Регистрация</h2>
+          <p class="card-hint">Создайте аккаунт или войдите, чтобы отслеживать курсы</p>
+        </div>
       </div>
-      <div class="form-row">
-        <input type="text" id="loginUsername" placeholder="Имя пользователя" />
-        <input type="password" id="loginPassword" placeholder="Пароль" />
-        <button id="btnLogin">Войти</button>
+
+      <div class="form-block">
+        <h3>Новый пользователь</h3>
+        <div class="form-row">
+          <input type="text" id="regUsername" placeholder="Имя пользователя" aria-label="Имя пользователя" />
+          <input type="password" id="regPassword" placeholder="Пароль" aria-label="Пароль" />
+          <button id="btnRegister" class="btn btn-primary">Зарегистрироваться</button>
+        </div>
       </div>
+
+      <div class="divider"><span>или</span></div>
+
+      <div class="form-block">
+        <h3>Уже есть аккаунт</h3>
+        <div class="form-row">
+          <input type="text" id="loginUsername" placeholder="Имя пользователя" aria-label="Имя пользователя" />
+          <input type="password" id="loginPassword" placeholder="Пароль" aria-label="Пароль" />
+          <button id="btnLogin" class="btn btn-primary">Войти</button>
+        </div>
+      </div>
+
       <p id="authMsg" class="msg"></p>
       <p id="userInfo" class="user-info"></p>
-      <button id="btnLogout" style="display:none">Выйти</button>
+      <button id="btnLogout" class="btn btn-ghost" style="display:none">Выйти</button>
     </section>
+
+    <!-- Каталог курсов -->
     <section id="courses" class="card" style="display:none">
-      <h2>Курсы</h2>
+      <div class="card-title">
+        <div class="card-icon">🎯</div>
+        <div>
+          <h2>Каталог курсов</h2>
+          <p class="card-hint">Выберите курс и нажмите «Записаться»</p>
+        </div>
+      </div>
       <div id="coursesList" class="course-grid"></div>
       <p id="coursesMsg" class="msg"></p>
     </section>
+
+    <!-- Прогресс -->
     <section id="progress" class="card" style="display:none">
-      <h2>Мой прогресс</h2>
+      <div class="card-title">
+        <div class="card-icon">📈</div>
+        <div>
+          <h2>Мой прогресс</h2>
+          <p class="card-hint">Здесь видны ваши курсы и пройденные уроки</p>
+        </div>
+      </div>
       <div id="progressList"></div>
       <p id="progressMsg" class="msg"></p>
     </section>
-  </div>
+  </main>
+
+  <footer class="footer">Training Course Tracker · микросервисная архитектура</footer>
+
   <script src="app.js"></script>
 </body>
 </html>
