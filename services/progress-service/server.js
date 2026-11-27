@@ -108,30 +108,56 @@ app.post('/api/progress/enroll', async (req, res) => {
   }
 });
 
-// Отметка урока как пройденного / не пройденного
+// Число уроков в курсе = ceil(часы / 10), минимум 1.
+async function totalLessons(courseId) {
+  const res = await fetch(`${COURSE_URL}/api/courses/${courseId}`);
+  if (!res.ok) return null;
+  const course = await res.json();
+  const hours = Number(course.totalHours ?? course.TotalHours ?? 0);
+  return Math.max(1, Math.ceil(hours / 10));
+}
+
+// Отметка СЛЕДУЮЩЕГО урока как пройденного (с лимитом по числу уроков курса).
+// Повторные нажатия после прохождения всех уроков не создают новые записи.
 app.post('/api/progress/lesson', async (req, res) => {
-  let { userId, courseId, lessonId, completed } = req.body;
+  let { userId, courseId } = req.body;
   if (!userId) userId = await userIdFromToken(req);
   userId = Number(userId);
   courseId = Number(courseId);
-  lessonId = Number(lessonId);
-  if (!userId || !courseId || !lessonId) {
-    return res.status(400).json({ error: 'userId, courseId and lessonId are required' });
+  if (!userId || !courseId) {
+    return res.status(400).json({ error: 'userId and courseId are required' });
   }
   try {
     if (!(await userExists(userId))) {
       return res.status(404).json({ error: 'user not found via auth-service' });
     }
-    const result = await pool.query(
-      `INSERT INTO lesson_progress (user_id, course_id, lesson_id, completed)
-       VALUES ($1, $2, $3, $4)
-       ON CONFLICT (user_id, course_id, lesson_id)
-       DO UPDATE SET completed = EXCLUDED.completed, updated_at = NOW()
-       RETURNING user_id AS "userId", course_id AS "courseId", lesson_id AS "lessonId",
-                 completed, updated_at AS "updatedAt"`,
-      [userId, courseId, lessonId, completed === true],
+    const limit = await totalLessons(courseId);
+    if (limit === null) {
+      return res.status(404).json({ error: 'course not found via course-service' });
+    }
+
+    const doneRes = await pool.query(
+      'SELECT COUNT(*)::int AS n FROM lesson_progress WHERE user_id = $1 AND course_id = $2 AND completed = true',
+      [userId, courseId],
     );
-    res.json(result.rows[0]);
+    const done = doneRes.rows[0].n;
+
+    if (done >= limit) {
+      const pct = 100;
+      return res.json({ userId, courseId, completedLessons: done, totalLessons: limit, progressPercent: pct, allDone: true });
+    }
+
+    const lessonId = done + 1;
+    await pool.query(
+      `INSERT INTO lesson_progress (user_id, course_id, lesson_id, completed)
+       VALUES ($1, $2, $3, true)
+       ON CONFLICT (user_id, course_id, lesson_id)
+       DO UPDATE SET completed = true, updated_at = NOW()`,
+      [userId, courseId, lessonId],
+    );
+
+    const pct = Math.round(((done + 1) / limit) * 100);
+    res.json({ userId, courseId, completedLessons: done + 1, totalLessons: limit, progressPercent: pct, allDone: done + 1 >= limit });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -159,10 +185,23 @@ async function sendProgress(userId, res) {
               updated_at AS "updatedAt" FROM lesson_progress WHERE user_id = $1 ORDER BY course_id, lesson_id`,
       [userId],
     );
+    const enrolledCourseIds = enrollRes.rows.map((r) => r.courseId);
+    const summary = await Promise.all(enrolledCourseIds.map(async (courseId) => {
+      const limit = (await totalLessons(courseId)) ?? 1;
+      const done = lessonsRes.rows.filter((l) => Number(l.courseId) === Number(courseId) && l.completed).length;
+      return {
+        courseId,
+        completedLessons: done,
+        totalLessons: limit,
+        progressPercent: Math.round((done / limit) * 100),
+      };
+    }));
+
     res.json({
       userId,
-      enrolledCourses: enrollRes.rows.map((r) => r.courseId),
+      enrolledCourses: enrolledCourseIds,
       lessons: lessonsRes.rows,
+      courses: summary,
     });
   } catch (err) {
     res.status(500).json({ error: err.message });

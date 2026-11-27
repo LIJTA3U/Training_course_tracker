@@ -231,28 +231,24 @@
       }
 
       const courses = await api('/api/courses').catch(() => []);
+      const summaries = data.courses ?? [];
       progressList.innerHTML = enrolled.map((courseId) => {
-        const courseLessons = (data.lessons ?? []).filter((l) => Number(l.courseId) === Number(courseId));
-        const done = courseLessons.filter((l) => l.completed).length;
-        const totalHours = (() => {
-          const c = courses.find((c) => Number(c.Id ?? c.id) === Number(courseId));
-          return c ? (c.TotalHours ?? c.totalHours ?? 0) : 0;
-        })();
         const course = courses.find((c) => Number(c.Id ?? c.id) === Number(courseId));
         const name = course ? (course.Name ?? course.name) : `Курс #${courseId}`;
-        const hoursDone = course ? (course.CompletedHours ?? course.completedHours ?? 0) : 0;
-        const hourPct = totalHours ? Math.round((hoursDone / totalHours) * 100) : 0;
+        const summary = summaries.find((s) => Number(s.courseId) === Number(courseId)) ?? {};
+        const done = summary.completedLessons ?? 0;
+        const total = summary.totalLessons ?? 1;
+        const pct = summary.progressPercent ?? 0;
+        const allDone = done >= total;
         return `
           <div class="progress-row">
             <div class="progress-info">
               <div class="label">${escapeHtml(name)}</div>
-              <div class="sub">Пройдено уроков: ${done} · Часов: ${hoursDone} / ${totalHours}</div>
-              <div class="progress-bar-lg"><div class="progress-fill-lg" style="width:${hourPct}%"></div></div>
+              <div class="sub">Уроков пройдено: ${done} из ${total}</div>
+              <div class="progress-bar-lg"><div class="progress-fill-lg" style="width:${pct}%"></div></div>
             </div>
-            <div class="progress-pct">${hourPct}%</div>
-          </div>
-          <div style="padding:0 0 16px 0;display:flex;justify-content:flex-end">
-            <button class="btn-outline mark-lesson" data-id="${courseId}">✓ Отметить урок пройденным</button>
+            <div class="progress-pct">${pct}%</div>
+            <button class="btn-outline mark-lesson" data-id="${courseId}" ${allDone ? 'disabled' : ''}>${allDone ? '✓ Все уроки пройдены' : '✓ Отметить урок'}</button>
           </div>
         `;
       }).join('');
@@ -260,14 +256,12 @@
       progressList.querySelectorAll('button.btn-outline.mark-lesson').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const courseId = Number(btn.dataset.id);
-          const current = (data.lessons ?? []).filter((l) => Number(l.courseId) === courseId && l.completed).length;
-          const lessonId = current + 1;
           try {
-            await api('/api/progress/lesson', {
+            const r = await api('/api/progress/lesson', {
               method: 'POST',
-              body: JSON.stringify({ courseId, lessonId, completed: true }),
+              body: JSON.stringify({ courseId }),
             });
-            setMsg(progressMsg, 'Урок отмечен как пройденный', true);
+            setMsg(progressMsg, r.allDone ? 'Курс пройден полностью!' : `Урок отмечен: ${r.completedLessons} из ${r.totalLessons}`, true);
             loadProgress();
           } catch (err) { setMsg(progressMsg, err.message); }
         });
