@@ -117,6 +117,35 @@ async function totalLessons(courseId) {
   return Math.max(1, Math.ceil(hours / 10));
 }
 
+// Удаляет устаревшие записи с lesson_id больше лимита (например, после смены
+// правил подсчёта уроков старые тестовые данные могли создать 29+ записей).
+async function cleanupStaleLessons(userId, courseId, limit) {
+  await pool.query(
+    'DELETE FROM lesson_progress WHERE user_id = $1 AND course_id = $2 AND lesson_id > $3',
+    [userId, courseId, limit],
+  );
+}
+
+// Глобальная очистка всех устаревших записей в БД (вызывается при старте).
+async function cleanupAllStaleLessons() {
+  try {
+    const res = await fetch(`${COURSE_URL}/api/courses`);
+    if (!res.ok) return;
+    const courses = await res.json();
+    for (const c of courses) {
+      const id = Number(c.id ?? c.Id);
+      const hours = Number(c.totalHours ?? c.TotalHours ?? 0);
+      const limit = Math.max(1, Math.ceil(hours / 10));
+      await pool.query(
+        'DELETE FROM lesson_progress WHERE course_id = $1 AND lesson_id > $2',
+        [id, limit],
+      );
+    }
+  } catch (err) {
+    console.warn('cleanup skipped:', err.message);
+  }
+}
+
 // Отметка СЛЕДУЮЩЕГО урока как пройденного (с лимитом по числу уроков курса).
 // Повторные нажатия после прохождения всех уроков не создают новые записи.
 app.post('/api/progress/lesson', async (req, res) => {
@@ -135,6 +164,9 @@ app.post('/api/progress/lesson', async (req, res) => {
     if (limit === null) {
       return res.status(404).json({ error: 'course not found via course-service' });
     }
+
+    // Чистим старые записи сверх лимита, чтобы счётчик не выходил за最大值
+    await cleanupStaleLessons(userId, courseId, limit);
 
     const doneRes = await pool.query(
       'SELECT COUNT(*)::int AS n FROM lesson_progress WHERE user_id = $1 AND course_id = $2 AND completed = true',
@@ -188,12 +220,16 @@ async function sendProgress(userId, res) {
     const enrolledCourseIds = enrollRes.rows.map((r) => r.courseId);
     const summary = await Promise.all(enrolledCourseIds.map(async (courseId) => {
       const limit = (await totalLessons(courseId)) ?? 1;
-      const done = lessonsRes.rows.filter((l) => Number(l.courseId) === Number(courseId) && l.completed).length;
+      await cleanupStaleLessons(userId, courseId, limit);
+      const done = Math.min(
+        lessonsRes.rows.filter((l) => Number(l.courseId) === Number(courseId) && l.completed).length,
+        limit,
+      );
       return {
         courseId,
         completedLessons: done,
         totalLessons: limit,
-        progressPercent: Math.round((done / limit) * 100),
+        progressPercent: Math.min(100, Math.round((done / limit) * 100)),
       };
     }));
 
@@ -215,6 +251,8 @@ initDb()
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`progress-service listening on :${PORT}`);
     });
+    // Очищаем старые данные после того, как course-service стал доступен.
+    setTimeout(cleanupAllStaleLessons, 5000);
   })
   .catch((err) => {
     console.error('Failed to init database:', err);
