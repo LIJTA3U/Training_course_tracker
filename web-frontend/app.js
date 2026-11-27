@@ -114,13 +114,18 @@
     try {
       const courses = await api('/api/courses');
       coursesList.innerHTML = courses.map((c) => {
-        const pct = c.TotalHours ? Math.round((c.CompletedHours / c.TotalHours) * 100) : 0;
+        const id = c.Id ?? c.id;
+        const name = c.Name ?? c.name;
+        const total = c.TotalHours ?? c.totalHours ?? 0;
+        const done = c.CompletedHours ?? c.completedHours ?? 0;
+        const completed = c.Completed ?? c.completed ?? false;
+        const pct = total ? Math.round((done / total) * 100) : 0;
         return `
           <div class="course-card">
-            <h3>${escapeHtml(c.Name)}</h3>
-            <div class="meta">${c.CompletedHours} / ${c.TotalHours} часов${c.Completed ? ' — пройден' : ''}</div>
+            <h3>${escapeHtml(name)}</h3>
+            <div class="meta">${done} / ${total} часов${completed ? ' — пройден' : ''}</div>
             <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
-            <button data-id="${c.Id}">${c.Completed ? 'Уже пройден' : 'Записаться'}</button>
+            <button data-id="${id}">${completed ? 'Уже пройден' : 'Записаться'}</button>
           </div>
         `;
       }).join('');
@@ -129,9 +134,11 @@
         btn.addEventListener('click', async () => {
           const courseId = btn.dataset.id;
           try {
+            const body = { courseId: Number(courseId) };
+            if (state.userId) body.userId = state.userId;
             await api('/api/progress/enroll', {
               method: 'POST',
-              body: JSON.stringify({ userId: state.userId, courseId: Number(courseId) }),
+              body: JSON.stringify(body),
             });
             setMsg(coursesMsg, 'Запись оформлена', true);
             loadProgress();
@@ -153,20 +160,24 @@
   async function loadProgress() {
     try {
       const data = await api('/api/progress/me');
-      if (data.enrolledCourses.length === 0) {
+      const enrolled = data.enrolledCourses ?? [];
+      if (enrolled.length === 0) {
         progressList.innerHTML = '<p style="color:#6b7a8d">Вы пока не записаны ни на один курс.</p>';
         return;
       }
 
-      progressList.innerHTML = data.enrolledCourses.map((courseId) => {
-        const courseLessons = data.lessons.filter((l) => l.courseId === Number(courseId));
+      const courses = await api('/api/courses').catch(() => []);
+      progressList.innerHTML = enrolled.map((courseId) => {
+        const courseLessons = (data.lessons ?? []).filter((l) => Number(l.courseId) === Number(courseId));
         const done = courseLessons.filter((l) => l.completed).length;
         const total = courseLessons.length || 1;
         const pct = Math.round((done / total) * 100);
+        const course = courses.find((c) => Number(c.Id ?? c.id) === Number(courseId));
+        const name = course ? (c.Name ?? c.name) : `Курс #${courseId}`;
         return `
           <div class="progress-item">
             <div>
-              <div class="label">Курс #${escapeHtml(courseId)}</div>
+              <div class="label">${escapeHtml(name)}</div>
               <div style="font-size:12px;color:#6b7a8d">Уроков пройдено: ${done} / ${total}</div>
             </div>
             <div class="value">${pct}%</div>
