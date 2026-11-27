@@ -234,20 +234,41 @@
       progressList.innerHTML = enrolled.map((courseId) => {
         const courseLessons = (data.lessons ?? []).filter((l) => Number(l.courseId) === Number(courseId));
         const done = courseLessons.filter((l) => l.completed).length;
-        const total = courseLessons.length || 1;
-        const pct = Math.round((done / total) * 100);
+        const totalHours = (() => {
+          const c = courses.find((c) => Number(c.Id ?? c.id) === Number(courseId));
+          return c ? (c.TotalHours ?? c.totalHours ?? 0) : 0;
+        })();
         const course = courses.find((c) => Number(c.Id ?? c.id) === Number(courseId));
         const name = course ? (course.Name ?? course.name) : `Курс #${courseId}`;
+        const hoursDone = course ? (course.CompletedHours ?? course.completedHours ?? 0) : 0;
         return `
           <div class="progress-item">
             <div>
               <div class="label">${escapeHtml(name)}</div>
-              <div style="font-size:12px;color:#6b7a8d">Уроков пройдено: ${done} / ${total}</div>
+              <div style="font-size:12px;color:#6b7a8d">Уроков пройдено: ${done}${done === 0 ? ' (ни один урок не отмечен)' : ''}</div>
+              <div style="font-size:12px;color:#6b7a8d">Часов пройдено: ${hoursDone} / ${totalHours}</div>
             </div>
-            <div class="value">${pct}%</div>
+            <div class="value">${done}</div>
+            <button class="mark-lesson" data-id="${courseId}" style="margin-left:10px;padding:6px 10px;font-size:12px">+ Отметить урок</button>
           </div>
         `;
       }).join('');
+
+      progressList.querySelectorAll('button.mark-lesson').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const courseId = Number(btn.dataset.id);
+          const current = (data.lessons ?? []).filter((l) => Number(l.courseId) === courseId && l.completed).length;
+          const lessonId = current + 1;
+          try {
+            await api('/api/progress/lesson', {
+              method: 'POST',
+              body: JSON.stringify({ courseId, lessonId, completed: true }),
+            });
+            setMsg(progressMsg, 'Урок отмечен как пройденный', true);
+            loadProgress();
+          } catch (err) { setMsg(progressMsg, err.message); }
+        });
+      });
     } catch (err) {
       setMsg(progressMsg, err.message);
     }
