@@ -1,109 +1,103 @@
 ================================================================================
 Примеры curl-запросов к Training Course Tracker
 ================================================================================
-Базовый адрес через балансировщик: http://localhost
-Прямой адрес API: http://localhost:8080
+Базовый адрес через балансировщик: http://localhost:8080
+Порт БД на хосте: 5441
+
+Доступные сервисы (3 микросервиса):
+  - course-service  : каталог курсов (GET /api/courses, GET /api/courses/{id})
+  - auth-service    : регистрация, логин, JWT (POST /api/auth/register, /login, GET /api/auth/me)
+  - progress-service: запись на курс, прогресс (POST /api/progress/enroll, /lesson, GET /api/progress/me)
 
 --------------------------------------------------------------------------------
-1. Проверка работоспособности API
+1. Проверка работоспособности балансировщика и сервисов
 --------------------------------------------------------------------------------
-curl http://localhost:8080/health
+curl -s -o /dev/null -w "frontend HTTP %{http_code}\n" http://localhost:8080/
+curl http://localhost:8080/api/courses
 
 --------------------------------------------------------------------------------
-2. Получить список всех курсов
+2. Получить список курсов (course-service)
 --------------------------------------------------------------------------------
 curl http://localhost:8080/api/courses
 
 --------------------------------------------------------------------------------
-3. Получить курс по ID
+3. Получить курс по ID (course-service)
 --------------------------------------------------------------------------------
 curl http://localhost:8080/api/courses/1
 
 --------------------------------------------------------------------------------
-4. Создать новый курс
+4. Регистрация пользователя (auth-service)
 --------------------------------------------------------------------------------
-curl -X POST http://localhost:8080/api/courses \
-  -H 'Content-Type: application/json' \
-  -d '{"title":"Основы C# и .NET","description":"Вводный курс",
-       "instructor":"Иван Петров","category":"Programming",
-       "credits":6,"startDate":"2026-09-01","isActive":true}'
-
---------------------------------------------------------------------------------
-5. Обновить курс
---------------------------------------------------------------------------------
-curl -X PUT http://localhost:8080/api/courses/1 \
-  -H 'Content-Type: application/json' \
-  -d '{"title":"Основы C# и .NET 2","instructor":"Иван Петров","category":"Programming","credits":8}'
-
---------------------------------------------------------------------------------
-6. Удалить курс (каскадно удалятся уроки и записи)
---------------------------------------------------------------------------------
-curl -X DELETE http://localhost:8080/api/courses/1
-
---------------------------------------------------------------------------------
-7. Регистрация пользователя (через балансировщик порт 80)
---------------------------------------------------------------------------------
-curl -X POST http://localhost/api/auth/register \
+curl -X POST http://localhost:8080/api/auth/register \
   -H 'Content-Type: application/json' \
   -d '{"username":"ivan","password":"secret"}'
 
 --------------------------------------------------------------------------------
-8. Вход в систему (получение JWT)
+5. Вход в систему — получить JWT (auth-service)
 --------------------------------------------------------------------------------
-curl -X POST http://localhost/api/auth/login \
+curl -X POST http://localhost:8080/api/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"username":"ivan","password":"secret"}'
 
 --------------------------------------------------------------------------------
-9. Получить данные текущего пользователя (требует JWT в заголовке Authorization)
+6. Данные текущего пользователя по JWT (auth-service)
 --------------------------------------------------------------------------------
-# Сначала получите токен, затем подставьте его вместо <TOKEN>
-curl -H "Authorization: Bearer <TOKEN>" http://localhost/api/auth/me
+curl -H "Authorization: Bearer <TOKEN>" http://localhost:8080/api/auth/me
 
 --------------------------------------------------------------------------------
-10. Записать пользователя на курс (через progress-service)
+7. Записаться на курс (progress-service)
+   Progress-service проверяет пользователя через auth-service и курс через course-service.
+   userId можно не передавать — он берётся из JWT.
 --------------------------------------------------------------------------------
-curl -X POST http://localhost/api/progress/enroll \
+curl -X POST http://localhost:8080/api/progress/enroll \
   -H 'Content-Type: application/json' \
   -H "Authorization: Bearer <TOKEN>" \
-  -d '{"userId":1,"courseId":1}'
+  -d '{"courseId":1}'
 
 --------------------------------------------------------------------------------
-11. Отметить урок как пройденный
+8. Отметить урок как пройденный (progress-service)
 --------------------------------------------------------------------------------
-curl -X POST http://localhost/api/progress/lesson \
+curl -X POST http://localhost:8080/api/progress/lesson \
   -H 'Content-Type: application/json' \
   -H "Authorization: Bearer <TOKEN>" \
-  -d '{"userId":1,"courseId":1,"lessonId":1,"completed":true}'
+  -d '{"courseId":1,"lessonId":1,"completed":true}'
 
 --------------------------------------------------------------------------------
-12. Получить прогресс пользователя
+9. Получить свой прогресс по JWT (progress-service)
 --------------------------------------------------------------------------------
-curl -H "Authorization: Bearer <TOKEN>" http://localhost/api/progress/1
+curl -H "Authorization: Bearer <TOKEN>" http://localhost:8080/api/progress/me
+
+--------------------------------------------------------------------------------
+10. Прогресс пользователя по ID (альтернатива)
+--------------------------------------------------------------------------------
+curl http://localhost:8080/api/progress/1
 
 ================================================================================
-Минимальный сценарий использования (через балансировщик на порту 80):
+Минимальный сценарий использования:
 ================================================================================
-# 1. Открыть http://localhost в браузере — откроется веб-интерфейс (web-frontend)
+# 1. Открыть http://localhost:8080 в браузере — веб-интерфейс (web-frontend)
 # 2. Зарегистрироваться: POST /api/auth/register
 # 3. Войти: POST /api/auth/login -> получить JWT
 # 4. Посмотреть курсы: GET /api/courses
-# 5. Записаться на курс: POST /api/progress/enroll
-# 6. Посмотреть прогресс: GET /api/progress/{userId}
+# 5. Записаться на курс: POST /api/progress/enroll (с JWT)
+# 6. Посмотреть свой прогресс: GET /api/progress/me (с JWT)
 
 ================================================================================
 Проверка сохранения данных в PostgreSQL после перезапуска:
 ================================================================================
-# 1. Создать курс (запомнить id)
-ID=$(curl -s -X POST http://localhost:8080/api/courses \
-  -H 'Content-Type: application/json' \
-  -d '{"title":"Проверка сохранности","instructor":"Тест"}' | jq -r .id)
-
+# 1. Зарегистрировать пользователя и записаться на курс (см. шаги 4 и 7)
 # 2. Перезапустить контейнеры (volume db_data сохраняется)
 docker compose down
 docker compose up -d
 
-# 3. Убедиться, что данные на месте
-curl -s http://localhost:8080/api/courses/$ID | jq
+# 3. Повторить логин и GET /api/progress/me — данные на месте
+curl -X POST http://localhost:8080/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"ivan","password":"secret"}'
+curl -H "Authorization: Bearer <TOKEN>" http://localhost:8080/api/progress/me
+
+# 4. Прямой доступ к БД:
+docker compose exec db psql -U postgres -d coursetracker -c "SELECT id, username FROM users;"
+docker compose exec db psql -U postgres -d coursetracker -c "SELECT user_id, course_id FROM enrollments;"
 
 ================================================================================

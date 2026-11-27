@@ -31,12 +31,12 @@
 | Сервис | Папка | Ответственность | Стек |
 |--------|-------|-----------------|------|
 | **course-service** | `services/course-service/` | Каталог курсов (`GET /api/courses`, `{id}`) | .NET 10, ASP.NET Core, EF Core + PostgreSQL |
-| **auth-service** | `services/auth-service/` | Регистрация, логин, JWT | Node.js + Express |
-| **progress-service** | `services/progress-service/` | Запись на курс, прогресс уроков | Node.js + Express |
+| **auth-service** | `services/auth-service/` | Регистрация, логин, JWT; пользователи в PostgreSQL | Node.js + Express + pg |
+| **progress-service** | `services/progress-service/` | Запись на курс, прогресс в PostgreSQL; HTTP-проверки через Auth и Course | Node.js + Express + pg |
 | **web-frontend** | `web-frontend/` | Статический сайт HTML/CSS/JS | Nginx |
 | **nginx-lb** | `nginx-lb/` | Балансировщик + reverse proxy на порту 8080 | Nginx |
 
-Каждый сервис — отдельная папка, own API, own `Dockerfile`. Взаимодействие через общий балансировщик `nginx-lb`.
+Каждый сервис — отдельная папка, own API, own `Dockerfile`. Взаимодействие через общий балансировщик `nginx-lb`. Progress-service обращается по HTTP к auth-service (проверка пользователя `GET /api/auth/users/:id`) и course-service (проверка курса `GET /api/courses/{id}`). Пользователи, записи на курсы и прогресс уроков хранятся в PostgreSQL (volume `db_data`) и переживают перезапуск контейнеров.
 
 ---
 

@@ -3,9 +3,16 @@
 
   const state = {
     token: localStorage.getItem('ct_token') || '',
-    userId: null,
-    username: '',
+    userId: localStorage.getItem('ct_user_id') || null,
+    username: localStorage.getItem('ct_username') || '',
   };
+
+  function setUser(id, username) {
+    state.userId = id;
+    state.username = username;
+    localStorage.setItem('ct_user_id', String(id));
+    localStorage.setItem('ct_username', username);
+  }
 
   const authSection = document.getElementById('auth');
   const coursesSection = document.getElementById('courses');
@@ -76,8 +83,7 @@
     try {
       const { token, user } = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) });
       state.token = token;
-      state.userId = user.id;
-      state.username = user.username;
+      setUser(user.id, user.username);
       localStorage.setItem('ct_token', token);
       showApp();
     } catch (err) {
@@ -90,13 +96,14 @@
     state.userId = null;
     state.username = '';
     localStorage.removeItem('ct_token');
+    localStorage.removeItem('ct_user_id');
+    localStorage.removeItem('ct_username');
     showAuth();
   });
 
   if (state.token) {
     api('/api/auth/me').then((user) => {
-      state.userId = user.id;
-      state.username = user.username;
+      setUser(user.id, user.username);
       showApp();
     }).catch(() => showAuth());
   } else {
@@ -145,7 +152,7 @@
 
   async function loadProgress() {
     try {
-      const data = await api(`/api/progress/${state.userId}`);
+      const data = await api('/api/progress/me');
       if (data.enrolledCourses.length === 0) {
         progressList.innerHTML = '<p style="color:#6b7a8d">Вы пока не записаны ни на один курс.</p>';
         return;

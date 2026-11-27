@@ -48,8 +48,16 @@ services:
     environment:
       PORT: 3000
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      PGHOST: db
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:-coursetracker}
+      PGUSER: ${POSTGRES_USER:-postgres}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
     networks:
       - training_net
+    depends_on:
+      db:
+        condition: service_healthy
 
   # Микросервис 3: прогресс обучения (Node.js)
   progress-service:
@@ -59,8 +67,22 @@ services:
     restart: unless-stopped
     environment:
       PORT: 3000
+      PGHOST: db
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:-coursetracker}
+      PGUSER: ${POSTGRES_USER:-postgres}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      AUTH_SERVICE_URL: http://auth-service:3000
+      COURSE_SERVICE_URL: http://course-service:8080
     networks:
       - training_net
+    depends_on:
+      db:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+      course-service:
+        condition: service_started
 
   # Веб-интерфейс (статический HTML/CSS/JS)
   web-frontend:
