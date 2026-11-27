@@ -173,7 +173,7 @@
         const total = courseLessons.length || 1;
         const pct = Math.round((done / total) * 100);
         const course = courses.find((c) => Number(c.Id ?? c.id) === Number(courseId));
-        const name = course ? (c.Name ?? c.name) : `Курс #${courseId}`;
+        const name = course ? (course.Name ?? course.name) : `Курс #${courseId}`;
         return `
           <div class="progress-item">
             <div>
