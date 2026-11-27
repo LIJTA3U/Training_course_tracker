@@ -37,17 +37,27 @@ await using (var scope = app.Services.CreateAsyncScope())
         var count = Convert.ToInt32(await cmd.ExecuteScalarAsync());
         if (count == 0)
         {
+            // Демо-данные без явного Id — identity сам генерирует значения.
             cmd.CommandText = """
-                INSERT INTO "Courses" ("Id", "Name", "TotalHours", "CompletedHours", "Completed") VALUES
-                (1, 'C# и .NET', 72, 35, false),
-                (2, 'Базы данных', 48, 20, false),
-                (3, 'Docker', 24, 24, true)
+                INSERT INTO "Courses" ("Name", "TotalHours", "CompletedHours", "Completed") VALUES
+                ('C# и .NET', 72, 35, false),
+                ('Базы данных', 48, 20, false),
+                ('Docker', 24, 24, true)
                 """;
             await cmd.ExecuteNonQueryAsync();
         }
     }
+
+    // Поднять последовательность Id до max(Id), чтобы новые записи не конфликтовали.
+    await using (var cmd = conn.CreateCommand())
+    {
+        cmd.CommandText =
+            "SELECT setval(pg_get_serial_sequence('\"Courses\"', 'Id'), COALESCE((SELECT MAX(\"Id\") FROM \"Courses\"), 1))";
+        await cmd.ExecuteScalarAsync();
+    }
 }
 
+// ---- READ ----
 app.MapGet("/api/courses", async (CourseDbContext db) =>
 {
     var courses = await db.Courses
@@ -66,10 +76,71 @@ app.MapGet("/api/courses/{id:int}", async (int id, CourseDbContext db) =>
         : Results.Ok(course);
 });
 
+// ---- CREATE ----
+app.MapPost("/api/courses", async (CourseInput input, CourseDbContext db) =>
+{
+    if (string.IsNullOrWhiteSpace(input.Name))
+    {
+        return Results.BadRequest(new { error = "Name is required" });
+    }
+
+    var course = new Course
+    {
+        Name = input.Name.Trim(),
+        TotalHours = input.TotalHours,
+        CompletedHours = input.CompletedHours,
+        Completed = input.Completed
+    };
+
+    db.Courses.Add(course);
+    await db.SaveChangesAsync();
+
+    return Results.Created($"/api/courses/{course.Id}", course);
+});
+
+// ---- UPDATE ----
+app.MapPut("/api/courses/{id:int}", async (int id, CourseInput input, CourseDbContext db) =>
+{
+    var course = await db.Courses.FindAsync(id);
+    if (course is null)
+    {
+        return Results.NotFound();
+    }
+
+    if (string.IsNullOrWhiteSpace(input.Name))
+    {
+        return Results.BadRequest(new { error = "Name is required" });
+    }
+
+    course.Name = input.Name.Trim();
+    course.TotalHours = input.TotalHours;
+    course.CompletedHours = input.CompletedHours;
+    course.Completed = input.Completed;
+
+    await db.SaveChangesAsync();
+
+    return Results.Ok(course);
+});
+
+// ---- DELETE ----
+app.MapDelete("/api/courses/{id:int}", async (int id, CourseDbContext db) =>
+{
+    var course = await db.Courses.FindAsync(id);
+    if (course is null)
+    {
+        return Results.NotFound();
+    }
+
+    db.Courses.Remove(course);
+    await db.SaveChangesAsync();
+
+    return Results.NoContent();
+});
+
 app.MapGet("/", () => Results.Ok(new
 {
     message = "Course Tracker - Course Service is running",
-    endpoints = new[] { "/api/courses", "/api/courses/{id}" }
+    endpoints = new[] { "GET /api/courses", "GET /api/courses/{id}", "POST /api/courses", "PUT /api/courses/{id}", "DELETE /api/courses/{id}" }
 }));
 
 app.Run("http://0.0.0.0:8080");
@@ -83,6 +154,14 @@ public class CourseDbContext(DbContextOptions<CourseDbContext> options)
 public class Course
 {
     public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int TotalHours { get; set; }
+    public int CompletedHours { get; set; }
+    public bool Completed { get; set; }
+}
+
+public class CourseInput
+{
     public string Name { get; set; } = string.Empty;
     public int TotalHours { get; set; }
     public int CompletedHours { get; set; }

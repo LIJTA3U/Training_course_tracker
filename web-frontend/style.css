@@ -126,6 +126,23 @@ body {
   flex-wrap: wrap;
 }
 
+input[type="number"] {
+  flex: 0 0 140px;
+  padding: 12px 14px;
+  border: 1px solid #d5dce9;
+  border-radius: 10px;
+  font-size: 14px;
+  outline: none;
+  background: #fbfcfe;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+input[type="number"]:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(79, 110, 247, 0.15);
+  background: #ffffff;
+}
+
 input[type="text"],
 input[type="password"] {
   flex: 1 1 200px;
@@ -291,9 +308,47 @@ input::placeholder {
   transition: width 0.4s ease;
 }
 
-.course-card button {
+.course-card button.enroll {
   width: 100%;
   margin-top: auto;
+}
+
+.course-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.course-actions button {
+  flex: 1;
+  padding: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 9px;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--text);
+}
+
+.course-actions button.edit {
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+  border-color: #d6defb;
+}
+
+.course-actions button.edit:hover {
+  background: #e2e9ff;
+}
+
+.course-actions button.delete {
+  background: #fff5f4;
+  color: #c0392b;
+  border-color: #ffd9d5;
+}
+
+.course-actions button.delete:hover {
+  background: #ffe9e6;
 }
 
 /* Прогресс */

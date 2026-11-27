@@ -59,9 +59,19 @@
         <div class="card-icon">🎯</div>
         <div>
           <h2>Каталог курсов</h2>
-          <p class="card-hint">Выберите курс и нажмите «Записаться»</p>
+          <p class="card-hint">Выберите курс и нажмите «Записаться». Курсы можно добавлять, изменять и удалять.</p>
         </div>
       </div>
+
+      <div class="form-block">
+        <h3>Добавить новый курс</h3>
+        <div class="form-row">
+          <input type="text" id="newCourseName" placeholder="Название курса" aria-label="Название курса" />
+          <input type="number" id="newCourseHours" placeholder="Часов всего" min="0" style="max-width:140px" aria-label="Часов всего" />
+          <button id="btnAddCourse" class="btn btn-primary">+ Добавить курс</button>
+        </div>
+      </div>
+
       <div id="coursesList" class="course-grid"></div>
       <p id="coursesMsg" class="msg"></p>
     </section>

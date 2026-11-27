@@ -101,3 +101,28 @@ docker compose exec db psql -U postgres -d coursetracker -c "SELECT id, username
 docker compose exec db psql -U postgres -d coursetracker -c "SELECT user_id, course_id FROM enrollments;"
 
 ================================================================================
+
+
+--------------------------------------------------------------------------------
+CRUD для курсов (course-service)
+--------------------------------------------------------------------------------
+# CREATE — создать курс
+curl -X POST http://localhost:8080/api/courses \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Новый курс","totalHours":10,"completedHours":0,"completed":false}'
+
+# READ — список курсов
+curl http://localhost:8080/api/courses
+
+# READ — курс по ID
+curl http://localhost:8080/api/courses/1
+
+# UPDATE — обновить курс (замените 1 на id)
+curl -X PUT http://localhost:8080/api/courses/1 \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Обновлённый курс","totalHours":20,"completedHours":5,"completed":false}'
+
+# DELETE — удалить курс (замените 1 на id)
+curl -X DELETE http://localhost:8080/api/courses/1
+
+================================================================================
