@@ -142,14 +142,14 @@
         const pct = total ? Math.round((done / total) * 100) : 0;
         return `
           <div class="course-card" data-id="${id}">
+            <div class="course-tools">
+              <button class="icon-btn edit" data-id="${id}" title="Редактировать курс">✏️</button>
+              <button class="icon-btn danger delete" data-id="${id}" title="Удалить курс">🗑️</button>
+            </div>
             <h3>${escapeHtml(name)}</h3>
             <div class="meta">${done} / ${total} часов${completed ? ' — пройден' : ''}</div>
             <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
-            <button class="enroll" data-id="${id}">${completed ? 'Уже пройден' : 'Записаться'}</button>
-            <div class="course-actions">
-              <button class="edit" data-id="${id}">✏️ Редактировать</button>
-              <button class="delete" data-id="${id}">🗑️ Удалить</button>
-            </div>
+            <button class="enroll${completed ? ' done' : ''}" data-id="${id}">${completed ? 'Уже пройден' : 'Записаться'}</button>
           </div>
         `;
       }).join('');
@@ -176,7 +176,7 @@
       });
 
       // Редактирование курса (UPDATE)
-      coursesList.querySelectorAll('button.edit').forEach((btn) => {
+      coursesList.querySelectorAll('button.icon-btn.edit').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const id = Number(btn.dataset.id);
           const course = courses.find((c) => Number(c.Id ?? c.id) === id);
@@ -204,7 +204,7 @@
       });
 
       // Удаление курса (DELETE)
-      coursesList.querySelectorAll('button.delete').forEach((btn) => {
+      coursesList.querySelectorAll('button.icon-btn.delete').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const id = Number(btn.dataset.id);
           if (!confirm('Удалить этот курс? Действие необратимо.')) return;
@@ -241,20 +241,23 @@
         const course = courses.find((c) => Number(c.Id ?? c.id) === Number(courseId));
         const name = course ? (course.Name ?? course.name) : `Курс #${courseId}`;
         const hoursDone = course ? (course.CompletedHours ?? course.completedHours ?? 0) : 0;
+        const hourPct = totalHours ? Math.round((hoursDone / totalHours) * 100) : 0;
         return `
-          <div class="progress-item">
-            <div>
+          <div class="progress-row">
+            <div class="progress-info">
               <div class="label">${escapeHtml(name)}</div>
-              <div style="font-size:12px;color:#6b7a8d">Уроков пройдено: ${done}${done === 0 ? ' (ни один урок не отмечен)' : ''}</div>
-              <div style="font-size:12px;color:#6b7a8d">Часов пройдено: ${hoursDone} / ${totalHours}</div>
+              <div class="sub">Пройдено уроков: ${done} · Часов: ${hoursDone} / ${totalHours}</div>
+              <div class="progress-bar-lg"><div class="progress-fill-lg" style="width:${hourPct}%"></div></div>
             </div>
-            <div class="value">${done}</div>
-            <button class="mark-lesson" data-id="${courseId}" style="margin-left:10px;padding:6px 10px;font-size:12px">+ Отметить урок</button>
+            <div class="progress-pct">${hourPct}%</div>
+          </div>
+          <div style="padding:0 0 16px 0;display:flex;justify-content:flex-end">
+            <button class="btn-outline mark-lesson" data-id="${courseId}">✓ Отметить урок пройденным</button>
           </div>
         `;
       }).join('');
 
-      progressList.querySelectorAll('button.mark-lesson').forEach((btn) => {
+      progressList.querySelectorAll('button.btn-outline.mark-lesson').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const courseId = Number(btn.dataset.id);
           const current = (data.lessons ?? []).filter((l) => Number(l.courseId) === courseId && l.completed).length;
