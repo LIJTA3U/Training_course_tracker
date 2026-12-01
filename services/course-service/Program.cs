@@ -123,6 +123,22 @@ app.MapPut("/api/courses/{id:int}", async (int id, CourseInput input, CourseDbCo
     return Results.Ok(course);
 });
 
+// ---- UPDATE PROGRESS (синхронизация часов с прогрессом уроков) ----
+app.MapPatch("/api/courses/{id:int}/progress", async (int id, ProgressInput input, CourseDbContext db) =>
+{
+    var course = await db.Courses.FindAsync(id);
+    if (course is null)
+    {
+        return Results.NotFound();
+    }
+
+    course.CompletedHours = Math.Clamp(input.CompletedHours, 0, course.TotalHours);
+    course.Completed = course.CompletedHours >= course.TotalHours;
+    await db.SaveChangesAsync();
+
+    return Results.Ok(course);
+});
+
 // ---- DELETE ----
 app.MapDelete("/api/courses/{id:int}", async (int id, CourseDbContext db, IHttpClientFactory http) =>
 {
@@ -179,4 +195,9 @@ public class CourseInput
     public int TotalHours { get; set; }
     public int CompletedHours { get; set; }
     public bool Completed { get; set; }
+}
+
+public class ProgressInput
+{
+    public int CompletedHours { get; set; }
 }

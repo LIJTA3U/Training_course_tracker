@@ -81,6 +81,24 @@ async function cleanupAllStaleLessons() {
   }
 }
 
+// Синхронизация CompletedHours в course-service при изменении прогресса уроков.
+async function syncCourseHours(courseId, completedLessons, totalLessons) {
+  try {
+    const res = await fetch(`${COURSE_URL}/api/courses/${courseId}`);
+    if (!res.ok) return;
+    const course = await res.json();
+    const totalHours = Number(course.totalHours ?? course.TotalHours ?? 0);
+    const completedHours = Math.round((completedLessons / totalLessons) * totalHours);
+    await fetch(`${COURSE_URL}/api/courses/${courseId}/progress`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ completedHours }),
+    });
+  } catch (err) {
+    console.warn('syncCourseHours skipped:', err.message);
+  }
+}
+
 // HTTP-проверка пользователя через auth-service
 async function userExists(userId) {
   const res = await fetch(`${AUTH_URL}/api/auth/users/${userId}`);
@@ -170,6 +188,7 @@ app.post('/api/progress/lesson', async (req, res) => {
     const done = doneRes.rows[0].n;
 
     if (done >= limit) {
+      await syncCourseHours(courseId, done, limit);
       return res.json({
         userId,
         courseId,
@@ -190,6 +209,7 @@ app.post('/api/progress/lesson', async (req, res) => {
     );
 
     const pct = Math.round(((done + 1) / limit) * 100);
+    await syncCourseHours(courseId, done + 1, limit);
     res.json({
       userId,
       courseId,
