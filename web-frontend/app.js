@@ -263,6 +263,7 @@
             });
             setMsg(progressMsg, r.allDone ? 'Курс пройден полностью!' : `Урок отмечен: ${r.completedLessons} из ${r.totalLessons}`, true);
             loadProgress();
+            loadCourses();
           } catch (err) { setMsg(progressMsg, err.message); }
         });
       });
