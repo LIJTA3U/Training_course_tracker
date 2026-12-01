@@ -156,6 +156,8 @@ app.post('/api/progress/enroll', async (req, res) => {
     if (result.rows.length === 0) {
       return res.status(409).json({ error: 'already enrolled in this course' });
     }
+    // Начинаем с чистого прогресса (на случай старых записей с этим course_id).
+    await pool.query('DELETE FROM lesson_progress WHERE user_id = $1 AND course_id = $2', [userId, courseId]);
     res.status(201).json(result.rows[0]);
   } catch (err) {
     res.status(500).json({ error: err.message });

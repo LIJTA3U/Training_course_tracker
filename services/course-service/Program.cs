@@ -78,7 +78,7 @@ app.MapGet("/api/courses/{id:int}", async (int id, CourseDbContext db) =>
 });
 
 // ---- CREATE ----
-app.MapPost("/api/courses", async (CourseInput input, CourseDbContext db) =>
+app.MapPost("/api/courses", async (CourseInput input, CourseDbContext db, IHttpClientFactory http) =>
 {
     if (string.IsNullOrWhiteSpace(input.Name))
     {
@@ -95,6 +95,18 @@ app.MapPost("/api/courses", async (CourseInput input, CourseDbContext db) =>
 
     db.Courses.Add(course);
     await db.SaveChangesAsync();
+
+    // Очищаем stale-прогресс от предыдущего курса с этим же id (переиспользование id).
+    var progressUrl = builder.Configuration["ProgressServiceUrl"] ?? "http://progress-service:3000";
+    try
+    {
+        var client = http.CreateClient();
+        await client.DeleteAsync($"{progressUrl}/api/progress/course/{course.Id}");
+    }
+    catch
+    {
+        // progress-service может быть недоступен — это не критично.
+    }
 
     return Results.Created($"/api/courses/{course.Id}", course);
 });
