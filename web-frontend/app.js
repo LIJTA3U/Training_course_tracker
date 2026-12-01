@@ -120,7 +120,7 @@
       try {
         await api('/api/courses', {
           method: 'POST',
-          body: JSON.stringify({ name, totalHours: hours, completedHours: 0, completed: false }),
+          body: JSON.stringify({ name, totalHours: hours, completedHours: 0, completed: false, totalLessons: Math.max(1, Math.ceil(hours / 10)) }),
         });
         document.getElementById('newCourseName').value = '';
         document.getElementById('newCourseHours').value = '';
@@ -195,10 +195,12 @@
                 totalHours: newTotal,
                 completedHours: newDone,
                 completed: newDone >= newTotal && newTotal > 0,
+                totalLessons: Math.max(1, Math.ceil(newTotal / 10)),
               }),
             });
             setMsg(coursesMsg, 'Курс обновлён', true);
             loadCourses();
+            loadProgress();
           } catch (err) { setMsg(coursesMsg, err.message); }
         });
       });

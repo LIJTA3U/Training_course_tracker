@@ -40,11 +40,13 @@ async function initDb() {
   `);
 }
 
-// Число уроков в курсе = ceil(часы / 10), минимум 1.
+// Число уроков хранится в курсе (TotalLessons). Fallback — ceil(часы/10).
 async function totalLessons(courseId) {
   const res = await fetch(`${COURSE_URL}/api/courses/${courseId}`);
   if (!res.ok) return null;
   const course = await res.json();
+  const stored = Number(course.totalLessons ?? course.TotalLessons ?? 0);
+  if (stored > 0) return stored;
   const hours = Number(course.totalHours ?? course.TotalHours ?? 0);
   return Math.max(1, Math.ceil(hours / 10));
 }
@@ -67,8 +69,9 @@ async function cleanupAllStaleLessons() {
     const courses = await res.json();
     for (const c of courses) {
       const id = Number(c.id ?? c.Id);
+      const stored = Number(c.totalLessons ?? c.TotalLessons ?? 0);
       const hours = Number(c.totalHours ?? c.TotalHours ?? 0);
-      const limit = Math.max(1, Math.ceil(hours / 10));
+      const limit = stored > 0 ? stored : Math.max(1, Math.ceil(hours / 10));
       await pool.query(
         'DELETE FROM lesson_progress WHERE course_id = $1 AND lesson_id > $2',
         [id, limit],

@@ -32,21 +32,40 @@ await using (var scope = app.Services.CreateAsyncScope())
         await cmd.ExecuteNonQueryAsync();
     }
 
+    // Добавляем колонку TotalLessons (если её нет).
+    await using (var cmd = conn.CreateCommand())
+    {
+        cmd.CommandText = """
+            ALTER TABLE "Courses" ADD COLUMN IF NOT EXISTS "TotalLessons" integer NOT NULL DEFAULT 1
+            """;
+        await cmd.ExecuteNonQueryAsync();
+    }
+
     await using (var cmd = conn.CreateCommand())
     {
         cmd.CommandText = "SELECT COUNT(*) FROM \"Courses\"";
         var count = Convert.ToInt32(await cmd.ExecuteScalarAsync());
         if (count == 0)
         {
-            // Демо-данные без явного Id — identity сам генерирует значения.
+            // Демо-данные с явным TotalLessons.
             cmd.CommandText = """
-                INSERT INTO "Courses" ("Name", "TotalHours", "CompletedHours", "Completed") VALUES
-                ('C# и .NET', 72, 35, false),
-                ('Базы данных', 48, 20, false),
-                ('Docker', 24, 24, true)
+                INSERT INTO "Courses" ("Name", "TotalHours", "CompletedHours", "Completed", "TotalLessons") VALUES
+                ('C# и .NET', 72, 35, false, 8),
+                ('Базы данных', 48, 20, false, 5),
+                ('Docker', 24, 24, true, 3)
                 """;
             await cmd.ExecuteNonQueryAsync();
         }
+    }
+
+    // Восстанавливаем TotalLessons для старых строк, где он остался = 1 при часах > 10.
+    await using (var cmd = conn.CreateCommand())
+    {
+        cmd.CommandText = """
+            UPDATE "Courses" SET "TotalLessons" = GREATEST(1, CEIL("TotalHours" / 10.0))
+            WHERE "TotalLessons" = 1 AND "TotalHours" > 10
+            """;
+        await cmd.ExecuteNonQueryAsync();
     }
 
     // Поднять последовательность Id до max(Id), чтобы новые записи не конфликтовали.
@@ -90,7 +109,8 @@ app.MapPost("/api/courses", async (CourseInput input, CourseDbContext db, IHttpC
         Name = input.Name.Trim(),
         TotalHours = input.TotalHours,
         CompletedHours = input.CompletedHours,
-        Completed = input.Completed
+        Completed = input.Completed,
+        TotalLessons = input.TotalLessons > 0 ? input.TotalLessons : Math.Max(1, (int)Math.Ceiling(input.TotalHours / 10.0))
     };
 
     db.Courses.Add(course);
@@ -129,6 +149,10 @@ app.MapPut("/api/courses/{id:int}", async (int id, CourseInput input, CourseDbCo
     course.TotalHours = input.TotalHours;
     course.CompletedHours = input.CompletedHours;
     course.Completed = input.Completed;
+    if (input.TotalLessons > 0)
+    {
+        course.TotalLessons = input.TotalLessons;
+    }
 
     await db.SaveChangesAsync();
 
@@ -199,6 +223,7 @@ public class Course
     public int TotalHours { get; set; }
     public int CompletedHours { get; set; }
     public bool Completed { get; set; }
+    public int TotalLessons { get; set; }
 }
 
 public class CourseInput
@@ -207,6 +232,7 @@ public class CourseInput
     public int TotalHours { get; set; }
     public int CompletedHours { get; set; }
     public bool Completed { get; set; }
+    public int TotalLessons { get; set; }
 }
 
 public class ProgressInput
