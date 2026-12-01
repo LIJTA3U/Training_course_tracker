@@ -112,12 +112,17 @@
 
   // Добавление курса (CREATE)
   const btnAddCourse = document.getElementById('btnAddCourse');
+  let addingCourse = false;
   if (btnAddCourse) {
     btnAddCourse.addEventListener('click', async () => {
+      if (addingCourse) return;
       const name = document.getElementById('newCourseName').value.trim();
       const hours = parseInt(document.getElementById('newCourseHours').value, 10) || 0;
       const lessons = parseInt(document.getElementById('newCourseLessons').value, 10) || 1;
       if (!name) { setMsg(coursesMsg, 'Введите название курса'); return; }
+
+      addingCourse = true;
+      btnAddCourse.disabled = true;
       try {
         await api('/api/courses', {
           method: 'POST',
@@ -126,9 +131,14 @@
         document.getElementById('newCourseName').value = '';
         document.getElementById('newCourseHours').value = '';
         document.getElementById('newCourseLessons').value = '';
-        setMsg(coursesMsg, 'Курс добавлен', true);
-        loadCourses();
-      } catch (err) { setMsg(coursesMsg, err.message); }
+        setMsg(coursesMsg, `Курс «${escapeHtml(name)}» добавлен`, true);
+        await loadCourses();
+      } catch (err) {
+        setMsg(coursesMsg, err.message);
+      } finally {
+        addingCourse = false;
+        btnAddCourse.disabled = false;
+      }
     });
   }
 
