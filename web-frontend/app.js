@@ -140,6 +140,7 @@
         const name = c.Name ?? c.name;
         const total = c.TotalHours ?? c.totalHours ?? 0;
         const done = c.CompletedHours ?? c.completedHours ?? 0;
+        const lessons = c.TotalLessons ?? c.totalLessons ?? 0;
         const completed = c.Completed ?? c.completed ?? false;
         const pct = total ? Math.round((done / total) * 100) : 0;
         return `
@@ -149,7 +150,7 @@
               <button class="icon-btn danger delete" data-id="${id}" title="Удалить курс">🗑️</button>
             </div>
             <h3>${escapeHtml(name)}</h3>
-            <div class="meta">${done} / ${total} часов${completed ? ' — пройден' : ''}</div>
+            <div class="meta">${done} / ${total} часов · ${lessons} уроков${completed ? ' · пройден' : ''}</div>
             <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
             <button class="enroll${completed ? ' done' : ''}" data-id="${id}">${completed ? 'Уже пройден' : 'Записаться'}</button>
           </div>
@@ -189,16 +190,16 @@
           const newName = prompt('Название курса:', curName);
           if (newName === null) return;
           const newTotal = parseInt(prompt('Часов всего:', curTotal), 10) || 0;
-          const newDone = parseInt(prompt('Часов пройдено:', curDone), 10) || 0;
           const newLessons = parseInt(prompt('Число уроков:', curLessons), 10) || 1;
+          // CompletedHours пересчитывается сервером из прогресса уроков — не спрашиваем вручную.
           try {
             await api(`/api/courses/${id}`, {
               method: 'PUT',
               body: JSON.stringify({
                 name: newName,
                 totalHours: newTotal,
-                completedHours: newDone,
-                completed: newDone >= newTotal && newTotal > 0,
+                completedHours: 0,
+                completed: false,
                 totalLessons: Math.max(1, newLessons),
               }),
             });
