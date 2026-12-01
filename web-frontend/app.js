@@ -116,14 +116,16 @@
     btnAddCourse.addEventListener('click', async () => {
       const name = document.getElementById('newCourseName').value.trim();
       const hours = parseInt(document.getElementById('newCourseHours').value, 10) || 0;
+      const lessons = parseInt(document.getElementById('newCourseLessons').value, 10) || 1;
       if (!name) { setMsg(coursesMsg, 'Введите название курса'); return; }
       try {
         await api('/api/courses', {
           method: 'POST',
-          body: JSON.stringify({ name, totalHours: hours, completedHours: 0, completed: false, totalLessons: Math.max(1, Math.ceil(hours / 10)) }),
+          body: JSON.stringify({ name, totalHours: hours, completedHours: 0, completed: false, totalLessons: Math.max(1, lessons) }),
         });
         document.getElementById('newCourseName').value = '';
         document.getElementById('newCourseHours').value = '';
+        document.getElementById('newCourseLessons').value = '';
         setMsg(coursesMsg, 'Курс добавлен', true);
         loadCourses();
       } catch (err) { setMsg(coursesMsg, err.message); }
@@ -183,10 +185,12 @@
           const curName = course ? (course.Name ?? course.name) : '';
           const curTotal = course ? (course.TotalHours ?? course.totalHours ?? 0) : 0;
           const curDone = course ? (course.CompletedHours ?? course.completedHours ?? 0) : 0;
+          const curLessons = course ? (course.TotalLessons ?? course.totalLessons ?? 1) : 1;
           const newName = prompt('Название курса:', curName);
           if (newName === null) return;
           const newTotal = parseInt(prompt('Часов всего:', curTotal), 10) || 0;
           const newDone = parseInt(prompt('Часов пройдено:', curDone), 10) || 0;
+          const newLessons = parseInt(prompt('Число уроков:', curLessons), 10) || 1;
           try {
             await api(`/api/courses/${id}`, {
               method: 'PUT',
@@ -195,7 +199,7 @@
                 totalHours: newTotal,
                 completedHours: newDone,
                 completed: newDone >= newTotal && newTotal > 0,
-                totalLessons: Math.max(1, Math.ceil(newTotal / 10)),
+                totalLessons: Math.max(1, newLessons),
               }),
             });
             setMsg(coursesMsg, 'Курс обновлён', true);

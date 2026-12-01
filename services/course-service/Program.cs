@@ -58,15 +58,6 @@ await using (var scope = app.Services.CreateAsyncScope())
         }
     }
 
-    // Восстанавливаем TotalLessons для старых строк, где он остался = 1 при часах > 10.
-    await using (var cmd = conn.CreateCommand())
-    {
-        cmd.CommandText = """
-            UPDATE "Courses" SET "TotalLessons" = GREATEST(1, CEIL("TotalHours" / 10.0))
-            WHERE "TotalLessons" = 1 AND "TotalHours" > 10
-            """;
-        await cmd.ExecuteNonQueryAsync();
-    }
 
     // Поднять последовательность Id до max(Id), чтобы новые записи не конфликтовали.
     await using (var cmd = conn.CreateCommand())
@@ -110,7 +101,7 @@ app.MapPost("/api/courses", async (CourseInput input, CourseDbContext db, IHttpC
         TotalHours = input.TotalHours,
         CompletedHours = input.CompletedHours,
         Completed = input.Completed,
-        TotalLessons = input.TotalLessons > 0 ? input.TotalLessons : Math.Max(1, (int)Math.Ceiling(input.TotalHours / 10.0))
+        TotalLessons = Math.Max(1, input.TotalLessons)
     };
 
     db.Courses.Add(course);
