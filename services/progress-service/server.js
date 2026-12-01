@@ -203,6 +203,18 @@ app.post('/api/progress/lesson', async (req, res) => {
   }
 });
 
+// Удаление всех записей прогресса для курса (вызывается course-service при удалении курса)
+app.delete('/api/progress/course/:courseId', async (req, res) => {
+  const courseId = Number(req.params.courseId);
+  try {
+    await pool.query('DELETE FROM enrollments WHERE course_id = $1', [courseId]);
+    await pool.query('DELETE FROM lesson_progress WHERE course_id = $1', [courseId]);
+    res.json({ deleted: true, courseId });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Прогресс пользователя (по токену или по userId в пути)
 app.get('/api/progress/me', async (req, res) => {
   const userId = await userIdFromToken(req);
@@ -222,7 +234,13 @@ async function sendProgress(userId, res) {
       'SELECT course_id AS "courseId" FROM enrollments WHERE user_id = $1 ORDER BY course_id',
       [userId],
     );
-    const enrolledCourseIds = enrollRes.rows.map((r) => r.courseId);
+    // Показываем только курсы, которые ещё существуют в course-service.
+    let enrolledCourseIds = enrollRes.rows.map((r) => r.courseId);
+    const courseCheck = await Promise.all(enrolledCourseIds.map(async (id) => {
+      const res = await fetch(`${COURSE_URL}/api/courses/${id}`);
+      return { id, exists: res.ok };
+    }));
+    enrolledCourseIds = courseCheck.filter((c) => c.exists).map((c) => c.id);
 
     // Сначала собираем summary для каждого курса
     const summary = await Promise.all(enrolledCourseIds.map(async (courseId) => {

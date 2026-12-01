@@ -8,6 +8,7 @@ var connectionString = builder.Configuration
 
 builder.Services.AddDbContext<CourseDbContext>(options =>
     options.UseNpgsql(connectionString));
+builder.Services.AddHttpClient();
 
 var app = builder.Build();
 
@@ -123,7 +124,7 @@ app.MapPut("/api/courses/{id:int}", async (int id, CourseInput input, CourseDbCo
 });
 
 // ---- DELETE ----
-app.MapDelete("/api/courses/{id:int}", async (int id, CourseDbContext db) =>
+app.MapDelete("/api/courses/{id:int}", async (int id, CourseDbContext db, IHttpClientFactory http) =>
 {
     var course = await db.Courses.FindAsync(id);
     if (course is null)
@@ -133,6 +134,18 @@ app.MapDelete("/api/courses/{id:int}", async (int id, CourseDbContext db) =>
 
     db.Courses.Remove(course);
     await db.SaveChangesAsync();
+
+    // Каскадно удаляем записи прогресса в progress-service через HTTP.
+    var progressUrl = builder.Configuration["ProgressServiceUrl"] ?? "http://progress-service:3000";
+    try
+    {
+        var client = http.CreateClient();
+        await client.DeleteAsync($"{progressUrl}/api/progress/course/{id}");
+    }
+    catch
+    {
+        // progress-service может быть недоступен — курс уже удалён, это не критично.
+    }
 
     return Results.NoContent();
 });
