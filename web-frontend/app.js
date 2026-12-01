@@ -135,6 +135,18 @@
   async function loadCourses() {
     try {
       const courses = await api('/api/courses');
+
+      // Узнаём, на какие курсы записан пользователь и его прогресс.
+      let enrolledIds = [];
+      let userProgress = [];
+      try {
+        const p = await api('/api/progress/me');
+        enrolledIds = (p.enrolledCourses ?? []).map(Number);
+        userProgress = p.courses ?? [];
+      } catch {
+        // пользователь не залогинен — все кнопки «Записаться»
+      }
+
       coursesList.innerHTML = courses.map((c) => {
         const id = c.Id ?? c.id;
         const name = c.Name ?? c.name;
@@ -143,6 +155,14 @@
         const lessons = c.TotalLessons ?? c.totalLessons ?? 0;
         const completed = c.Completed ?? c.completed ?? false;
         const pct = total ? Math.round((done / total) * 100) : 0;
+
+        const enrolled = enrolledIds.includes(Number(id));
+        const userSummary = userProgress.find((s) => Number(s.courseId) === Number(id));
+        const allDone = completed || (userSummary && userSummary.progressPercent >= 100);
+
+        const btnClass = allDone ? 'done' : (enrolled ? 'enrolled' : '');
+        const btnLabel = allDone ? 'Уже пройден' : (enrolled ? 'Вы записаны' : 'Записаться');
+
         return `
           <div class="course-card" data-id="${id}">
             <div class="course-tools">
@@ -152,7 +172,7 @@
             <h3>${escapeHtml(name)}</h3>
             <div class="meta">${done} / ${total} часов · ${lessons} уроков${completed ? ' · пройден' : ''}</div>
             <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
-            <button class="enroll${completed ? ' done' : ''}" data-id="${id}">${completed ? 'Уже пройден' : 'Записаться'}</button>
+            <button class="enroll ${btnClass}" data-id="${id}" data-enrolled="${enrolled}" data-done="${allDone}">${btnLabel}</button>
           </div>
         `;
       }).join('');
@@ -160,17 +180,19 @@
       // Запись на курс
       coursesList.querySelectorAll('button.enroll').forEach((btn) => {
         btn.addEventListener('click', async () => {
+          if (btn.dataset.done === 'true' || btn.dataset.enrolled === 'true') return;
           const courseId = btn.dataset.id;
           try {
             const body = { courseId: Number(courseId) };
             if (state.userId) body.userId = state.userId;
             await api('/api/progress/enroll', { method: 'POST', body: JSON.stringify(body) });
-            setMsg(coursesMsg, 'Запись оформлена', true);
+            setMsg(coursesMsg, 'Вы записаны на курс. Теперь отмечайте пройденные уроки в разделе «Мой прогресс».', true);
+            loadCourses();
             loadProgress();
           } catch (err) {
             if (err.message.includes('already enrolled')) {
-              setMsg(coursesMsg, 'Уже записан на этот курс', true);
-              loadProgress();
+              setMsg(coursesMsg, 'Вы уже записаны на этот курс', true);
+              loadCourses();
             } else {
               setMsg(coursesMsg, err.message);
             }

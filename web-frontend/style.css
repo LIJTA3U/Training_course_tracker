@@ -176,7 +176,9 @@ input::placeholder { color: #a0aabf; }
   font-size: 13px; font-weight: 600; cursor: pointer;
 }
 .enroll:hover { background: var(--blue-dark); }
-.enroll.done { background: var(--blue-soft); color: var(--blue-dark); }
+.enroll.enrolled { background: var(--blue-soft); color: var(--blue-dark); border: 1px solid #d6defb; }
+.enroll.enrolled:hover { background: #dde6ff; }
+.enroll.done { background: #f0fbf5; color: var(--green); border: 1px solid #c8ecd8; }
 
 /* Мой прогресс */
 .progress-row {
