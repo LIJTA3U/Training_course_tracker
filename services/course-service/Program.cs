@@ -136,17 +136,14 @@ app.MapPut("/api/courses/{id:int}", async (int id, CourseInput input, CourseDbCo
         return Results.BadRequest(new { error = "Name is required" });
     }
 
-    // Если часы изменились, пересчитываем CompletedHours пропорционально старому проценту,
-    // чтобы статистика каталога оставалась согласованной.
+    // CompletedHours НЕ сбрасываем при редактировании — сохраняем текущий прогресс.
+    // Пересчитываем только если изменилось число часов.
     if (course.TotalHours > 0 && input.TotalHours != course.TotalHours)
     {
         var oldPct = (double)course.CompletedHours / course.TotalHours;
         course.CompletedHours = (int)Math.Round(oldPct * input.TotalHours);
     }
-    else
-    {
-        course.CompletedHours = input.CompletedHours;
-    }
+    // Иначе оставляем course.CompletedHours как есть.
 
     course.Name = input.Name.Trim();
     course.TotalHours = input.TotalHours;

@@ -230,8 +230,8 @@
               body: JSON.stringify({
                 name: newName,
                 totalHours: newTotal,
-                completedHours: 0,
-                completed: false,
+                completedHours: curDone,
+                completed: curDone >= newTotal && newTotal > 0,
                 totalLessons: Math.max(1, newLessons),
               }),
             });
