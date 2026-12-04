@@ -161,14 +161,13 @@
         const id = c.Id ?? c.id;
         const name = c.Name ?? c.name;
         const total = c.TotalHours ?? c.totalHours ?? 0;
-        const done = c.CompletedHours ?? c.completedHours ?? 0;
         const lessons = c.TotalLessons ?? c.totalLessons ?? 0;
-        const completed = c.Completed ?? c.completed ?? false;
-        const pct = total ? Math.round((done / total) * 100) : 0;
 
         const enrolled = enrolledIds.includes(Number(id));
         const userSummary = userProgress.find((s) => Number(s.courseId) === Number(id));
-        const allDone = completed || (userSummary && userSummary.progressPercent >= 100);
+        const completedLessons = userSummary ? (userSummary.completedLessons ?? 0) : 0;
+        const pct = userSummary ? (userSummary.progressPercent ?? 0) : 0;
+        const allDone = userSummary ? userSummary.progressPercent >= 100 : false;
 
         const btnClass = allDone ? 'done' : (enrolled ? 'enrolled' : '');
         const btnLabel = allDone ? 'Уже пройден' : (enrolled ? 'Вы записаны' : 'Записаться');
@@ -180,7 +179,7 @@
               <button class="icon-btn danger delete" data-id="${id}" title="Удалить курс">🗑️</button>
             </div>
             <h3>${escapeHtml(name)}</h3>
-            <div class="meta">${done} / ${total} часов · ${lessons} уроков${completed ? ' · пройден' : ''}</div>
+            <div class="meta">${total} часов · ${lessons} уроков${enrolled ? ` · пройдено ${completedLessons} из ${lessons}` : ''}</div>
             <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
             <button class="enroll ${btnClass}" data-id="${id}" data-enrolled="${enrolled}" data-done="${allDone}">${btnLabel}</button>
           </div>
