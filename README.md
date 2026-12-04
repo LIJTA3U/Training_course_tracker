@@ -104,6 +104,8 @@ docker compose ps
 
 Открыть в браузере: `http://localhost:8080`
 
+> **Важно:** открывайте сайт именно на порту **8080** (балансировщик `nginx-lb`). Не открывайте `index.html` через Live Server (порт 5500) — он не умеет проксировать API и запросы к `/api/*` будут падать с `405 Method Not Allowed`. Настройка прокси для Live Server лежит в `.vscode/settings.json`.
+
 ---
 
 ## Настройки (.env)
